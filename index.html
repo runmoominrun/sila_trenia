@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Изучение силы трения</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: dark; }
+    body {
+        font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+        background: #0a1a2a; color: #e0eaf0;
+        height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+        overflow: hidden; padding: 10px; gap: 10px;
+    }
+    .panel {
+        background: #0f2438; border: 2px solid #2a7a8a;
+        border-radius: 12px; padding: 10px 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,.35);
+        display: flex; flex-direction: column; overflow: hidden;
+    }
+    .panel-top { flex: 1 1 58%; min-height: 0; }
+    .panel-bottom { flex: 1 1 42%; min-height: 0; }
+    .experiment-area { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; gap: 8px; }
+    #three-container {
+        flex: 1 1 0; min-height: 0; border-radius: 8px; overflow: hidden;
+        background: #0a1a2a; position: relative; cursor: default;
+        touch-action: none;
+    }
+    #three-container canvas { display:block; width:100%; height:100%; }
+    #three-container.grabbing { cursor: grabbing; }
+    #three-container.can-grab { cursor: grab; }
+    #three-container.rotating { cursor: ew-resize; }
+    .scene-title {
+        position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+        font-size: 18px; font-weight: 600; letter-spacing: 1.5px;
+        color: #d8ecf4; text-transform: uppercase;
+        background: rgba(15,36,56,.85); border: 1px solid #2a7a8a;
+        padding: 5px 18px; border-radius: 10px;
+        pointer-events: none; z-index: 3; white-space: nowrap;
+    }
+    .controls {
+        display: flex; flex-wrap: wrap; gap: 10px 20px;
+        justify-content: space-around;
+        align-items: stretch;
+        padding: 4px 0;
+    }
+    .control-group {
+        display: flex; flex-direction: column; gap: 6px;
+        min-width: 145px; flex: 1 1 135px;
+        justify-content: flex-end;
+    }
+    .label-row {
+        display:flex; justify-content:space-between; align-items:baseline;
+        gap:8px; font-size:18px; font-weight:600; color:#8ab8cc; line-height:1.3;
+        min-height: 24px;
+    }
+    .value { color:#ffffff; white-space:nowrap; font-size:18px; font-weight:600; }
+    input[type="range"] { width:100%; accent-color:#2aa0b8; cursor:pointer; height:6px; margin:2px 0; }
+    .material-name {
+        font-size:16px; font-weight:600; color:#ffb86b; text-align:center;
+        min-height: 22px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .material-name.empty { visibility:hidden; }
+    .material-name.feedback { color:#4caf50; }
+    .reset-btn {
+        background:#2a7a8a; color:#ffffff; border:0; border-radius:6px;
+        padding:10px 16px; font-size:18px; font-weight:600; cursor:pointer; white-space:nowrap;
+        transition:background .2s;
+    }
+    .reset-btn:hover { background:#3a9aaa; }
+    .reset-btn:active { background:#1a5a6a; }
+    #graph-container {
+        flex:1 1 0; min-height:0; border-radius:8px; overflow:hidden; background:#0a1a2a;
+        display:flex; position:relative;
+    }
+    #graph-canvas { display:block; flex:1 1 auto; min-width:0; }
+    .graph-side {
+        flex:0 0 340px; display:flex; flex-direction:column; justify-content:center;
+        gap:12px; padding:10px 18px; border-left:2px solid #2a7a8a55;
+        font-size:20px; font-weight:600; color:#8ab8cc; min-width:0;
+    }
+    .status-row {
+        font-size:21px; font-weight:600; color:#e8eef3;
+        display:flex; align-items:center; gap:9px;
+        white-space: nowrap;
+    }
+    .measure {
+        font-size:20px; font-weight:600; color:#8ab8cc;
+        white-space: nowrap;
+    }
+    .measure b { color:#ff9d32; font-size:24px; font-weight:600; }
+    .status-indicator { display:inline-block; flex:0 0 12px; width:12px; height:12px; border-radius:50%; }
+    .status-pokoy { background:#e63946; box-shadow:0 0 9px #e63946; }
+    .status-skolzhenie { background:#4caf50; box-shadow:0 0 9px #4caf50; }
+    .drag-hint, .rotate-hint {
+        position:absolute; background:rgba(15,36,56,.9); color:#c0dce8;
+        border:1px solid #2a7a8a; pointer-events:none; z-index:2; white-space:nowrap;
+    }
+    .drag-hint { bottom:8px; left:10px; font-size:15px; font-weight:600; padding:4px 12px; border-radius:10px; }
+    .rotate-hint { bottom:8px; right:10px; font-size:15px; font-weight:600; padding:4px 11px; border-radius:10px; }
+    .motion-badge {
+        position:absolute; top:10px; right:10px; z-index:2; pointer-events:none;
+        display:none; border:1px solid #4caf50; border-radius:10px;
+        background:rgba(15,36,56,.92); color:#a9edb2; font-size:16px; font-weight:600; padding:4px 11px;
+    }
+    .motion-badge.show { display:block; }
+    .signature {
+        position:absolute; bottom:6px; right:10px; z-index:2; pointer-events:none;
+        font-size:12px; font-weight:600; color:#5a8aa0;
+        letter-spacing:0.3px;
+    }
+
+    .force-label {
+        position: absolute; pointer-events: none; z-index: 4;
+        transform: translate(-50%, -150%); white-space: nowrap;
+        font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+        display: flex; align-items: flex-end; line-height: 1;
+        text-shadow: 0 2px 10px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.9);
+        -webkit-text-stroke: 0.5px rgba(0,0,0,0.4);
+    }
+    .vector-part {
+        display: flex; flex-direction: column; align-items: center;
+    }
+    .arrow {
+        font-size: 32px; font-weight: 700; margin-bottom: -8px; letter-spacing: -1px;
+    }
+    .text {
+        font-size: 42px; font-weight: 600;
+    }
+    .sub-part {
+        font-size: 24px; font-weight: 600; margin-left: 3px; margin-bottom: 4px;
+    }
+    #label-f { color: #D4003F; }
+    #label-ft { color: #009955; }
+
+    button:focus-visible, input:focus-visible { outline:2px solid #ffbd6a; outline-offset:3px; }
+    @media (max-width: 720px) {
+        body { padding:6px; gap:6px; }
+        .panel { padding:7px; }
+        .panel-top { flex-basis:56%; }
+        .panel-bottom { flex-basis:44%; }
+        .controls { gap:7px 12px; }
+        .control-group { min-width:115px; flex-basis:115px; }
+        .label-row { font-size:15px; min-height: 20px; }
+        .value { font-size:15px; }
+        .graph-side { flex-basis:260px; gap:8px; padding:8px 12px; font-size:16px; }
+        .status-row { font-size:17px; }
+        .measure { font-size:16px; }
+        .measure b { font-size:19px; }
+        .rotate-hint { font-size:12px; max-width:55%; white-space:normal; text-align:right; }
+        .drag-hint { font-size:12px; max-width:45%; white-space:normal; }
+        .scene-title { font-size:14px; padding:4px 12px; }
+        .arrow { font-size: 26px; margin-bottom: -6px; }
+        .text { font-size: 32px; }
+        .sub-part { font-size: 19px; margin-bottom: 3px; }
+    }
+    @media (max-width: 480px) {
+        .graph-side { flex-basis:200px; }
+        .rotate-hint { display:none; }
+        .reset-btn { flex:1; }
+        .signature { font-size:10px; }
+    }
+</style>
+</head>
+<body>
+<div class="panel panel-top">
+    <div class="experiment-area">
+        <div id="three-container" aria-label="Трёхмерная модель бруска на поверхности">
+            <div class="scene-title">Изучение силы трения</div>
+            <div class="drag-hint" id="drag-hint">Потяните за красную стрелку → чтобы приложить силу</div>
+            <div class="rotate-hint">Зажмите пустое место и ведите влево/вправо, чтобы повернуть сцену</div>
+            <div class="motion-badge" id="motion-badge">Равномерное скольжение</div>
+
+            <div id="label-f" class="force-label">
+                <div class="vector-part">
+                    <span class="arrow">→</span>
+                    <span class="text">F</span>
+                </div>
+            </div>
+            <div id="label-ft" class="force-label">
+                <div class="vector-part">
+                    <span class="arrow">→</span>
+                    <span class="text">F</span>
+                </div>
+                <span class="sub-part">тр</span>
+            </div>
+        </div>
+        <div class="controls">
+            <div class="control-group">
+                <div class="label-row"><label for="weight-slider">Вес бруска P</label><span class="value" id="weight-val">30 Н</span></div>
+                <input type="range" id="weight-slider" min="10" max="50" step="5" value="30" aria-label="Вес бруска">
+                <div class="material-name empty">&nbsp;</div>
+            </div>
+            <div class="control-group">
+                <div class="label-row"><label for="area-slider">Площадь S</label><span class="value" id="area-val">30 см²</span></div>
+                <input type="range" id="area-slider" min="10" max="50" step="10" value="30" aria-label="Площадь контакта">
+                <!-- Добавлен &nbsp; после </sub> для визуального пробела -->
+                <div class="material-name empty" id="area-feedback">Площадь изменена, F<sub>тр</sub>&nbsp;не зависит от S</div>
+            </div>
+            <div class="control-group">
+                <div class="label-row"><label for="mu-slider">Коэфф. трения μ</label><span class="value" id="mu-val">0,35</span></div>
+                <input type="range" id="mu-slider" min="0" max="10" step="1" value="4" aria-label="Коэффициент трения">
+                <div class="material-name" id="material-name">Дерево по дереву</div>
+            </div>
+            <div class="control-group" style="flex:0 0 auto;min-width:auto">
+                <button class="reset-btn" id="reset-btn">⟲ Сброс</button>
+                <div class="material-name empty">&nbsp;</div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="panel panel-bottom">
+    <div id="graph-container">
+        <canvas id="graph-canvas" aria-label="Наглядный график силы трения в зависимости от внешней силы"></canvas>
+        <div class="graph-side">
+            <div class="status-row"><span class="status-indicator status-pokoy" id="side-status-dot"></span><span id="side-status-text">Сила трения покоя</span></div>
+            <div class="measure">F<sub>тр</sub> = <b id="side-friction">0 Н</b></div>
+            <div class="measure">Внешняя сила F = <b id="side-external">0 Н</b></div>
+        </div>
+        <div class="signature">АлексеЕВа</div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+
+const MATERIALS = [
+    { name: "Сталь (коньки) по льду", mu: 0.015 },
+    { name: "Лёд по льду", mu: 0.028 },
+    { name: "Дерево по льду", mu: 0.05 },
+    { name: "Резина по пластику", mu: 0.2 },
+    { name: "Дерево по дереву", mu: 0.35 },
+    { name: "Дерево по металлу", mu: 0.4 },
+    { name: "Стекло по стеклу", mu: 0.5 },
+    { name: "Камень по камню", mu: 0.55 },
+    { name: "Сталь по стали", mu: 0.6 },
+    { name: "Резина по сухому асфальту", mu: 0.7 },
+    { name: "Точильный камень по стали", mu: 0.94 }
+];
+
+const COLORS = {
+    bg: 0x0a1a2a,
+    surface: 0xd8e2eb,
+    grid1: 0xb0c4de,
+    grid2: 0xc6d6e6,
+    arrow: 0xB3001E,
+    arrowEmissive: 0x330008,
+    arrowSlide: 0x0044CC,
+    arrowSlideEmissive: 0x001544,
+    frictionArrow: 0x007A33,
+    frictionArrowEmissive: 0x00220E,
+    block: 0x6187FF,
+    blockEmissive: 0x2a45a0,
+    patch: 0x6187FF, patchWire: 0x8da4ff,
+    shadow: 0x000000
+};
+
+const ARROW_EMISSIVE_INTENSITY = 0.35;
+
+const SLIDE_SPEED = 1.2;
+const FORCE_PER_UNIT = 10;
+const ROTATE_PER_PIXEL = 0.008;
+const MAX_YAW = Math.PI * 0.35;
+const BREAKAWAY_BOOST = 0.12;
+const BREAKAWAY_TIME = 0.32;
+const MAX_ARROW_LENGTH = 2.8;
+
+const BLOCK_MIN_X = -2.6;
+const BLOCK_MAX_X = 2.6;
+
+// Минимальный порог видимости меток — снижен с 0.5 до 0.05 Н,
+// чтобы метки появлялись даже при малых значениях μ и веса
+const LABEL_VISIBLE_THRESHOLD = 0.05;
+
+const state = {
+    weight: 30, area: 30, muIndex: 4,
+    externalForce: 0, frictionForce: 0, maxFriction: 0,
+    isSliding: false, isDragging: false, isRotating: false,
+    blockOffset: BLOCK_MIN_X, sceneYaw: 0,
+    breakawayRemaining: 0, breakawayPeak: 0,
+    displayHeight: 1,
+    displayPx: 0, displayPy: 0,
+    patchPulse: 0
+};
+
+const container = document.getElementById("three-container");
+const weightSlider = document.getElementById("weight-slider");
+const areaSlider = document.getElementById("area-slider");
+const muSlider = document.getElementById("mu-slider");
+const weightVal = document.getElementById("weight-val");
+const areaVal = document.getElementById("area-val");
+const muVal = document.getElementById("mu-val");
+const materialName = document.getElementById("material-name");
+const areaFeedback = document.getElementById("area-feedback");
+const sideStatusDot = document.getElementById("side-status-dot");
+const sideStatusText = document.getElementById("side-status-text");
+const sideFriction = document.getElementById("side-friction");
+const sideExternal = document.getElementById("side-external");
+const dragHint = document.getElementById("drag-hint");
+const motionBadge = document.getElementById("motion-badge");
+const canvas = document.getElementById("graph-canvas");
+const ctx = canvas.getContext("2d");
+const labelF = document.getElementById("label-f");
+const labelFt = document.getElementById("label-ft");
+
+let scene, camera, renderer, block, surface, arrowGroup, arrowShaft, arrowHead;
+let frictionArrowGroup, frictionShaft, frictionHead;
+let blockGroup, worldGroup, contactPatch, contactPatchWire, contactShadow, gridHelper, blockEdges;
+let surfaceMat, blockMat, arrowMat, patchMat, patchWireMat, frictionArrowMat;
+let animationStarted = false;
+let areaFeedbackTimer = null;
+let raycaster, mouse;
+let dragStartX = 0, dragStartForce = 0;
+let rotateStartX = 0, rotateStartYaw = 0;
+
+function formatNumber(n) {
+    if (Math.abs(n) < 0.0005) return "0";
+    if (n < 1) return n.toFixed(3).replace(/\.?0+$/, "").replace(".", ",");
+    if (n < 10) return n.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+    return n.toFixed(1).replace(/\.?0+$/, "").replace(".", ",");
+}
+
+function initThree() {
+    if (!window.THREE) {
+        console.warn("THREE.js не загружен — 3D-сцена недоступна");
+        return false;
+    }
+    const w = Math.max(container.clientWidth, 320);
+    const h = Math.max(container.clientHeight, 180);
+    const C = COLORS;
+    raycaster = new THREE.Raycaster();
+    mouse = new THREE.Vector2();
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(C.bg);
+    scene.fog = new THREE.Fog(C.bg, 9, 22);
+    camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 1000);
+    camera.position.set(4, 3.2, 6);
+    camera.lookAt(0, 0.6, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.NoToneMapping;
+    container.prepend(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(5, 10, 5);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 30;
+    dirLight.shadow.camera.left = -4;
+    dirLight.shadow.camera.right = 4;
+    dirLight.shadow.camera.top = 4;
+    dirLight.shadow.camera.bottom = -4;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.normalBias = 0.02;
+    scene.add(dirLight);
+
+    const fill = new THREE.DirectionalLight(0xaaccff, 0.3);
+    fill.position.set(-5, 3, -5);
+    scene.add(fill);
+
+    worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const surfaceGeo = new THREE.BoxGeometry(10, 0.2, 4);
+    surfaceMat = new THREE.MeshStandardMaterial({ color: C.surface, metalness: 0.1, roughness: 0.9 });
+    surface = new THREE.Mesh(surfaceGeo, surfaceMat);
+    surface.position.set(0, -0.1, 0);
+    surface.receiveShadow = true;
+    worldGroup.add(surface);
+
+    gridHelper = new THREE.GridHelper(20, 20, C.grid1, C.grid2);
+    gridHelper.position.y = -0.21;
+    worldGroup.add(gridHelper);
+
+    blockGroup = new THREE.Group();
+    const blockGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+    blockMat = new THREE.MeshStandardMaterial({
+        color: C.block, metalness: 0.15, roughness: 0.35,
+        emissive: C.blockEmissive, emissiveIntensity: 0.12
+    });
+    block = new THREE.Mesh(blockGeo, blockMat);
+    block.castShadow = true;
+    block.receiveShadow = true;
+    block.position.y = 0.6;
+    blockGroup.add(block);
+
+    const edges = new THREE.EdgesGeometry(blockGeo);
+    blockEdges = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 }));
+    blockEdges.position.y = 0.6;
+    blockGroup.add(blockEdges);
+
+    worldGroup.add(blockGroup);
+
+    contactShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.8, 32),
+        new THREE.MeshBasicMaterial({ color: C.shadow, transparent: true, opacity: 0.15, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(BLOCK_MIN_X, 0.005, 0);
+    worldGroup.add(contactShadow);
+
+    patchMat = new THREE.MeshBasicMaterial({ color: C.patch, transparent: true, opacity: 0.5, depthWrite: false });
+    contactPatch = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.012, 1.2), patchMat);
+    contactPatch.position.set(BLOCK_MIN_X, 0.014, 0);
+    worldGroup.add(contactPatch);
+
+    patchWireMat = new THREE.LineBasicMaterial({ color: C.patchWire, transparent: true, opacity: 0.9 });
+    contactPatchWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 0.012, 1.2)),
+        patchWireMat
+    );
+    contactPatchWire.position.set(BLOCK_MIN_X, 0.016, 0);
+    worldGroup.add(contactPatchWire);
+
+    arrowMat = new THREE.MeshStandardMaterial({
+        color: C.arrow, roughness: 0.35, metalness: 0.0,
+        emissive: C.arrowEmissive, emissiveIntensity: ARROW_EMISSIVE_INTENSITY
+    });
+    arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 14), arrowMat);
+    arrowShaft.rotation.z = Math.PI / 2;
+    arrowShaft.position.x = 0.5;
+    arrowShaft.castShadow = true;
+    arrowGroup = new THREE.Group();
+    arrowGroup.add(arrowShaft);
+
+    const headMat = new THREE.MeshStandardMaterial({
+        color: C.arrow, roughness: 0.35, metalness: 0.0,
+        emissive: C.arrowEmissive, emissiveIntensity: ARROW_EMISSIVE_INTENSITY
+    });
+    arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.46, 16), headMat);
+    arrowHead.rotation.z = -Math.PI / 2;
+    arrowHead.position.x = 1.2;
+    arrowHead.castShadow = true;
+    arrowGroup.add(arrowHead);
+
+    arrowGroup.position.set(0.6, 0.85, 0);
+    worldGroup.add(arrowGroup);
+
+    frictionArrowMat = new THREE.MeshStandardMaterial({
+        color: C.frictionArrow, roughness: 0.35, metalness: 0.0,
+        emissive: C.frictionArrowEmissive, emissiveIntensity: ARROW_EMISSIVE_INTENSITY
+    });
+    frictionShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 14), frictionArrowMat);
+    frictionShaft.rotation.z = -Math.PI / 2;
+    frictionShaft.position.x = -0.5;
+    frictionShaft.castShadow = true;
+    frictionArrowGroup = new THREE.Group();
+    frictionArrowGroup.add(frictionShaft);
+
+    const frictionHeadMat = new THREE.MeshStandardMaterial({
+        color: C.frictionArrow, roughness: 0.35, metalness: 0.0,
+        emissive: C.frictionArrowEmissive, emissiveIntensity: ARROW_EMISSIVE_INTENSITY
+    });
+    frictionHead = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.46, 16), frictionHeadMat);
+    frictionHead.rotation.z = Math.PI / 2;
+    frictionHead.position.x = -1.2;
+    frictionHead.castShadow = true;
+    frictionArrowGroup.add(frictionHead);
+
+    frictionArrowGroup.position.set(0.6, 0.3, 0);
+    worldGroup.add(frictionArrowGroup);
+
+    setupDragHandlers();
+    updateThree();
+    return true;
+}
+
+function updateLabels() {
+    if (!camera || !arrowGroup || !frictionArrowGroup) return;
+
+    const fPos = new THREE.Vector3(0, 0, 0);
+    arrowGroup.getWorldPosition(fPos);
+    const fLen = arrowGroup.scale.x * 1.12;
+    fPos.x += fLen * 0.5;
+    fPos.y += 0.45;
+
+    const ftPos = new THREE.Vector3(0, 0, 0);
+    frictionArrowGroup.getWorldPosition(ftPos);
+    const ftLen = frictionArrowGroup.scale.x * 1.12;
+    ftPos.x -= ftLen * 0.5;
+    ftPos.y += 0.45;
+
+    // Порог снижен до LABEL_VISIBLE_THRESHOLD (0.05 Н), чтобы метки
+    // появлялись даже при малых значениях μ и веса
+    [ { vec: fPos, el: labelF, visible: state.externalForce > LABEL_VISIBLE_THRESHOLD },
+      { vec: ftPos, el: labelFt, visible: state.frictionForce > LABEL_VISIBLE_THRESHOLD }
+    ].forEach(item => {
+        if (item.visible) {
+            const v = item.vec.clone().project(camera);
+            const x = (v.x * .5 + .5) * container.clientWidth;
+            const y = (-(v.y * .5) + .5) * container.clientHeight;
+            item.el.style.left = `${x}px`;
+            item.el.style.top = `${y}px`;
+            item.el.style.display = 'flex';
+        } else {
+            item.el.style.display = 'none';
+        }
+    });
+}
+
+function setArrowColor(shaft, head, hexColor, emissiveHex) {
+    shaft.material.color.setHex(hexColor);
+    shaft.material.emissive.setHex(emissiveHex);
+    head.material.color.setHex(hexColor);
+    head.material.emissive.setHex(emissiveHex);
+}
+
+function updateThree() {
+    if (!block || !worldGroup) return;
+    const areaScale = 0.78 + ((state.area - 10) / 40) * 0.64;
+    block.scale.set(areaScale, state.displayHeight, areaScale);
+    block.position.y = 0.6 * state.displayHeight;
+    blockEdges.position.y = 0.6 * state.displayHeight;
+    blockGroup.position.x = state.blockOffset;
+
+    contactPatch.position.x = state.blockOffset;
+    contactPatch.scale.set(areaScale, 1, areaScale);
+    contactPatchWire.position.x = state.blockOffset;
+    contactPatchWire.scale.set(areaScale, 1, areaScale);
+
+    contactShadow.position.x = state.blockOffset;
+    contactShadow.scale.set(areaScale * 1.15, areaScale * 1.15, 1);
+
+    const halfWidth = 0.6 * areaScale;
+    const maxRefForce = Math.max(state.maxFriction * 1.12, 1);
+    const baseLen = 1.12;
+
+    if (state.isSliding) {
+        const slideLen = 0.12 + 0.85 * MAX_ARROW_LENGTH;
+        const scale = slideLen / baseLen;
+
+        arrowGroup.scale.set(scale, 1, 1);
+        frictionArrowGroup.scale.set(scale, 1, 1);
+
+        arrowGroup.position.set(state.blockOffset + halfWidth + 0.06, 0.85 * state.displayHeight, 0);
+        frictionArrowGroup.position.set(state.blockOffset - halfWidth - 0.06, 0.3, 0);
+
+        setArrowColor(arrowShaft, arrowHead, COLORS.arrowSlide, COLORS.arrowSlideEmissive);
+        labelF.style.color = "#0044CC";
+        labelF.querySelector('.arrow').style.color = "#0044CC";
+
+        setArrowColor(frictionShaft, frictionHead, COLORS.frictionArrow, COLORS.frictionArrowEmissive);
+        labelFt.style.color = "#009955";
+        labelFt.querySelector('.arrow').style.color = "#009955";
+    } else {
+        const displayForce = Math.max(state.externalForce, 0);
+        const forceRatio = Math.min(1, displayForce / maxRefForce);
+        const arrowLen = 0.12 + forceRatio * MAX_ARROW_LENGTH;
+
+        arrowGroup.scale.set(arrowLen / baseLen, 1, 1);
+        arrowGroup.position.set(state.blockOffset + halfWidth + 0.06, 0.85 * state.displayHeight, 0);
+
+        setArrowColor(arrowShaft, arrowHead, COLORS.arrow, COLORS.arrowEmissive);
+        labelF.style.color = "#D4003F";
+        labelF.querySelector('.arrow').style.color = "#D4003F";
+
+        const frictionRatio = Math.min(1, state.frictionForce / maxRefForce);
+        const frictionLen = 0.12 + frictionRatio * MAX_ARROW_LENGTH;
+        frictionArrowGroup.scale.set(frictionLen / baseLen, 1, 1);
+        frictionArrowGroup.position.set(state.blockOffset - halfWidth - 0.06, 0.3, 0);
+
+        setArrowColor(frictionShaft, frictionHead, COLORS.frictionArrow, COLORS.frictionArrowEmissive);
+        labelFt.style.color = "#009955";
+        labelFt.querySelector('.arrow').style.color = "#009955";
+    }
+}
+
+function setupDragHandlers() {
+    const el = renderer.domElement;
+
+    function getMouseNDC(e) {
+        const rect = el.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    function hitArrow() {
+        raycaster.setFromCamera(mouse, camera);
+        return raycaster.intersectObjects([arrowShaft, arrowHead], true).length > 0;
+    }
+    function getDragPoint() {
+        raycaster.setFromCamera(mouse, camera);
+        worldGroup.updateMatrixWorld(true);
+        const invMat = new THREE.Matrix4().copy(worldGroup.matrixWorld).invert();
+        const localRay = raycaster.ray.clone().applyMatrix4(invMat);
+        const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+        const point = new THREE.Vector3();
+        return localRay.intersectPlane(plane, point) ? point : null;
+    }
+
+    el.addEventListener("pointerdown", e => {
+        getMouseNDC(e);
+        if (hitArrow()) {
+            if (state.isSliding) return;
+            const point = getDragPoint();
+            state.isDragging = true;
+            dragStartX = point ? point.x : 0;
+            dragStartForce = state.externalForce;
+            container.classList.add("grabbing");
+            container.classList.remove("can-grab", "rotating");
+            dragHint.style.display = "none";
+            el.setPointerCapture(e.pointerId);
+        } else {
+            state.isRotating = true;
+            rotateStartX = e.clientX;
+            rotateStartYaw = state.sceneYaw;
+            container.classList.add("rotating");
+            el.setPointerCapture(e.pointerId);
+        }
+    });
+
+    el.addEventListener("pointermove", e => {
+        getMouseNDC(e);
+        if (state.isDragging) {
+            const point = getDragPoint();
+            if (!point) return;
+            const delta = point.x - dragStartX;
+            let nextForce = Math.max(0, dragStartForce + delta * FORCE_PER_UNIT);
+            const threshold = state.maxFriction;
+
+            if (threshold <= 0 && nextForce > 0) {
+                state.externalForce = 0;
+                beginSliding();
+                state.isDragging = false;
+                container.classList.remove("grabbing");
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+                return;
+            }
+
+            nextForce = Math.min(nextForce, Math.max(threshold * 1.12, threshold + 0.5));
+            state.externalForce = nextForce;
+            if (threshold > 0 && nextForce >= threshold) {
+                state.isDragging = false;
+                container.classList.remove("grabbing");
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+                beginSliding();
+                return;
+            }
+            state.frictionForce = nextForce;
+            updateUI();
+            updateThree();
+            drawGraph();
+        } else if (state.isRotating) {
+            const delta = e.clientX - rotateStartX;
+            state.sceneYaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, rotateStartYaw + delta * ROTATE_PER_PIXEL));
+            worldGroup.rotation.y = state.sceneYaw;
+        } else {
+            if (!state.isSliding && hitArrow()) container.classList.add("can-grab");
+            else container.classList.remove("can-grab");
+        }
+    });
+
+    function endPointer(e) {
+        state.isDragging = false;
+        state.isRotating = false;
+        container.classList.remove("grabbing", "rotating");
+        try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
+    el.addEventListener("pointerup", endPointer);
+    el.addEventListener("pointercancel", endPointer);
+}
+
+function beginSliding() {
+    if (state.isSliding) return;
+    state.isSliding = true;
+    state.breakawayPeak = state.maxFriction * (1 + BREAKAWAY_BOOST);
+    state.externalForce = state.breakawayPeak;
+    state.frictionForce = state.maxFriction;
+    state.breakawayRemaining = BREAKAWAY_TIME;
+    motionBadge.textContent = "Начало движения";
+    motionBadge.classList.add("show");
+    updateUI();
+    updateThree();
+    drawGraph();
+}
+
+function updateUI() {
+    const material = MATERIALS[state.muIndex];
+    state.maxFriction = material.mu * state.weight;
+    weightVal.textContent = state.weight + " Н";
+    areaVal.textContent = state.area + " см²";
+    muVal.textContent = material.mu.toFixed(3).replace(".", ",").replace(/0+$/, "").replace(/,$/, "");
+    materialName.textContent = material.name;
+    sideFriction.textContent = formatNumber(state.frictionForce) + " Н";
+    sideExternal.textContent = formatNumber(state.externalForce) + " Н";
+
+    if (state.isSliding) {
+        sideStatusDot.className = "status-indicator status-skolzhenie";
+        sideStatusText.textContent = "Сила трения скольжения";
+        if (state.breakawayRemaining <= 0) motionBadge.textContent = "Равномерное скольжение";
+    } else {
+        sideStatusDot.className = "status-indicator status-pokoy";
+        sideStatusText.textContent = "Сила трения покоя";
+        motionBadge.classList.remove("show");
+    }
+}
+
+function updateParameters(resetMotion) {
+    state.weight = Number(weightSlider.value);
+    state.area = Number(areaSlider.value);
+    state.muIndex = Number(muSlider.value);
+    state.maxFriction = MATERIALS[state.muIndex].mu * state.weight;
+    if (resetMotion) {
+        state.externalForce = 0;
+        state.frictionForce = 0;
+        state.isSliding = false;
+        state.isDragging = false;
+        state.blockOffset = BLOCK_MIN_X;
+        state.breakawayRemaining = 0;
+        motionBadge.classList.remove("show");
+        container.classList.remove("grabbing", "can-grab", "rotating");
+        dragHint.style.display = "";
+    } else if (state.isSliding) {
+        state.externalForce = 0;
+        state.frictionForce = 0;
+        state.isSliding = false;
+        state.blockOffset = BLOCK_MIN_X;
+        state.breakawayRemaining = 0;
+        motionBadge.classList.remove("show");
+        dragHint.style.display = "";
+    } else {
+        state.frictionForce = Math.min(state.externalForce, state.maxFriction);
+        if (state.maxFriction === 0) state.frictionForce = 0;
+    }
+    updateUI();
+    updateThree();
+    drawGraph();
+}
+
+function resetAll() {
+    state.externalForce = 0;
+    state.frictionForce = 0;
+    state.isSliding = false;
+    state.isDragging = false;
+    state.isRotating = false;
+    state.blockOffset = BLOCK_MIN_X;
+    state.sceneYaw = 0;
+    state.breakawayRemaining = 0;
+    state.breakawayPeak = 0;
+    if (worldGroup) worldGroup.rotation.y = 0;
+    container.classList.remove("grabbing", "can-grab", "rotating");
+    dragHint.style.display = "";
+    motionBadge.classList.remove("show");
+    updateParameters(false);
+}
+
+function showAreaFeedback() {
+    if (!areaFeedback) return;
+    areaFeedback.classList.remove("empty");
+    areaFeedback.classList.add("feedback");
+    if (areaFeedbackTimer) clearTimeout(areaFeedbackTimer);
+    areaFeedbackTimer = setTimeout(() => {
+        areaFeedback.classList.add("empty");
+        areaFeedback.classList.remove("feedback");
+    }, 1500);
+}
+
+function drawGraph() {
+    if (!ctx) return;
+    const graphContainer = canvas.parentElement;
+    if (!graphContainer) return;
+    const sideEl = document.querySelector(".graph-side");
+    const rect = graphContainer.getBoundingClientRect();
+    const sideW = sideEl ? sideEl.getBoundingClientRect().width : 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(0, rect.width - sideW);
+    const H = rect.height;
+    if (W < 60 || H < 50) return;
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const bg = "#0a1a2a";
+    const grid = "#1a3a5a";
+    const axis = "#6f9db8";
+    const text = "#d0e0ec";
+    const orange = "#ff9d32";
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = { top: 32, right: 24, bottom: 50, left: 155 };
+    const plotW = Math.max(40, (W - pad.left - pad.right) * 0.68);
+    const plotH = Math.max(30, H - pad.top - pad.bottom);
+    const left = pad.left, top = pad.top, bottom = top + plotH;
+    const fmax = state.maxFriction;
+
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 0.7;
+    for (let i = 0; i <= 8; i++) {
+        const x = left + i / 8 * plotW;
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+    }
+    for (let i = 0; i <= 5; i++) {
+        const y = top + i / 5 * plotH;
+        ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+    }
+    ctx.strokeStyle = axis;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(left, bottom); ctx.lineTo(left + plotW + 7, bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, bottom); ctx.lineTo(left, top - 6); ctx.stroke();
+    ctx.fillStyle = axis;
+    ctx.beginPath(); ctx.moveTo(left + plotW + 7, bottom); ctx.lineTo(left + plotW - 1, bottom - 4); ctx.lineTo(left + plotW - 1, bottom + 4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(left, top - 6); ctx.lineTo(left - 4, top + 2); ctx.lineTo(left + 4, top + 2); ctx.fill();
+
+    ctx.fillStyle = text;
+    ctx.font = "600 17px Segoe UI, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("Внешняя сила F", left + plotW / 2, bottom + 14);
+    ctx.save();
+    ctx.translate(26, top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("Сила трения Fтр", 0, 0);
+    ctx.restore();
+
+    const yFraction = value => {
+        if (value <= 0) return 0;
+        return Math.sqrt(Math.max(0, Math.min(1, value / (0.94 * 50))));
+    };
+    const thresholdX = left + plotW * 0.36;
+    const thresholdY = bottom - yFraction(fmax) * plotH;
+
+    if (fmax > 0) {
+        const humpY = bottom - yFraction(fmax * (1 + BREAKAWAY_BOOST)) * plotH;
+        const humpX = thresholdX + 12;
+
+        ctx.beginPath();
+        ctx.moveTo(left, bottom);
+        ctx.lineTo(thresholdX, thresholdY);
+        ctx.quadraticCurveTo(humpX, humpY, thresholdX + 25, thresholdY);
+        ctx.lineTo(left + plotW, thresholdY);
+
+        ctx.strokeStyle = orange;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#7ca7bf";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(left, thresholdY);
+        ctx.lineTo(left + plotW, thresholdY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = orange;
+        ctx.font = "600 17px Segoe UI, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(formatNumber(fmax) + " Н", left - 12, thresholdY);
+    }
+
+    let targetPx, targetPy;
+    if (state.isSliding) {
+        targetPx = thresholdX + plotW / 32;
+        targetPy = thresholdY;
+    } else if (fmax > 0) {
+        const ratio = Math.max(0, Math.min(1, state.externalForce / fmax));
+        targetPx = left + (thresholdX - left) * ratio;
+        targetPy = bottom - (bottom - thresholdY) * ratio;
+    } else {
+        targetPx = left; targetPy = bottom;
+    }
+
+    if (!state.displayPx && !state.displayPy) {
+        state.displayPx = targetPx;
+        state.displayPy = targetPy;
+    } else {
+        const k = 0.18;
+        state.displayPx += (targetPx - state.displayPx) * k;
+        state.displayPy += (targetPy - state.displayPy) * k;
+    }
+
+    const px = state.displayPx;
+    const py = state.displayPy;
+
+    const pulse = state.isSliding ? (1 + 0.15 * Math.sin(Date.now() / 150)) : 1;
+
+    ctx.beginPath(); ctx.arc(px, py, 14 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,157,50,.22)";
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, 9 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = orange; ctx.fill();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function animationLoop(timestamp) {
+    if (!animationLoop.last) animationLoop.last = timestamp;
+    const dt = Math.min((timestamp - animationLoop.last) / 1000, 0.05);
+    animationLoop.last = timestamp;
+
+    if (!scene) {
+        drawGraph();
+        requestAnimationFrame(animationLoop);
+        return;
+    }
+
+    const targetHeight = state.weight / 30;
+    const previousHeight = state.displayHeight;
+    state.displayHeight += (targetHeight - state.displayHeight) * Math.min(1, dt * 8);
+    if (Math.abs(state.displayHeight - targetHeight) < 0.001) state.displayHeight = targetHeight;
+    const heightChanged = Math.abs(state.displayHeight - previousHeight) > 0.0001;
+
+    if (patchMat) {
+        state.patchPulse += dt * 2.2;
+        patchMat.opacity = 0.32 + 0.36 * (0.5 + 0.5 * Math.sin(state.patchPulse));
+    }
+
+    if (state.isSliding) {
+        if (state.breakawayRemaining > 0) {
+            state.blockOffset = Math.min(BLOCK_MAX_X, state.blockOffset + SLIDE_SPEED * dt * 0.35);
+            state.breakawayRemaining = Math.max(0, state.breakawayRemaining - dt);
+            if (state.breakawayRemaining === 0) {
+                state.externalForce = state.maxFriction;
+                state.frictionForce = state.maxFriction;
+                motionBadge.textContent = "Равномерное скольжение";
+                updateUI();
+            }
+        } else {
+            state.externalForce = state.maxFriction;
+            state.frictionForce = state.maxFriction;
+            state.blockOffset = Math.min(BLOCK_MAX_X, state.blockOffset + SLIDE_SPEED * dt);
+        }
+        updateThree();
+    } else if (heightChanged) {
+        updateThree();
+    }
+
+    updateLabels();
+
+    if (renderer && scene && camera) renderer.render(scene, camera);
+    drawGraph();
+    requestAnimationFrame(animationLoop);
+}
+
+weightSlider.addEventListener("input", () => {
+    updateParameters(true);
+});
+muSlider.addEventListener("input", () => {
+    updateParameters(true);
+});
+areaSlider.addEventListener("input", () => {
+    state.area = Number(areaSlider.value);
+    updateParameters(false);
+    updateThree();
+    drawGraph();
+    showAreaFeedback();
+});
+
+document.getElementById("reset-btn").addEventListener("click", resetAll);
+
+function resizeAll() {
+    if (renderer && camera) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+    }
+    drawGraph();
+}
+window.addEventListener("resize", resizeAll);
+if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(resizeAll);
+    observer.observe(container);
+    observer.observe(document.getElementById("graph-container"));
+}
+
+function start() {
+    initThree();
+    updateParameters(true);
+    resizeAll();
+    if (!animationStarted) {
+        animationStarted = true;
+        requestAnimationFrame(animationLoop);
+    }
+}
+
+if (document.readyState === "complete" || document.readyState === "interactive") {
+    start();
+} else {
+    window.addEventListener("load", start);
+}
+</script>
+</body>
+</html>
