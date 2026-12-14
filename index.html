@@ -196,12 +196,11 @@
             <div class="control-group">
                 <div class="label-row"><label for="area-slider">Площадь S</label><span class="value" id="area-val">30 см²</span></div>
                 <input type="range" id="area-slider" min="10" max="50" step="10" value="30" aria-label="Площадь контакта">
-                <!-- Добавлен &nbsp; после </sub> для визуального пробела -->
                 <div class="material-name empty" id="area-feedback">Площадь изменена, F<sub>тр</sub>&nbsp;не зависит от S</div>
             </div>
             <div class="control-group">
-                <div class="label-row"><label for="mu-slider">Коэфф. трения μ</label><span class="value" id="mu-val">0,35</span></div>
-                <input type="range" id="mu-slider" min="0" max="10" step="1" value="4" aria-label="Коэффициент трения">
+                <div class="label-row"><label for="mu-slider">Коэфф. трения скольжения μ</label><span class="value" id="mu-val">0,35</span></div>
+                <input type="range" id="mu-slider" min="0" max="10" step="1" value="5" aria-label="Коэффициент трения скольжения">
                 <div class="material-name" id="material-name">Дерево по дереву</div>
             </div>
             <div class="control-group" style="flex:0 0 auto;min-width:auto">
@@ -227,16 +226,18 @@
 <script>
 "use strict";
 
+// Массив отсортирован по возрастанию μ. "Сталь по стали" (0.1) теперь между
+// "Дерево по льду" (0.05) и "Резина по пластику" (0.2).
 const MATERIALS = [
     { name: "Сталь (коньки) по льду", mu: 0.015 },
     { name: "Лёд по льду", mu: 0.028 },
     { name: "Дерево по льду", mu: 0.05 },
+    { name: "Сталь по стали", mu: 0.1 },
     { name: "Резина по пластику", mu: 0.2 },
     { name: "Дерево по дереву", mu: 0.35 },
     { name: "Дерево по металлу", mu: 0.4 },
     { name: "Стекло по стеклу", mu: 0.5 },
     { name: "Камень по камню", mu: 0.55 },
-    { name: "Сталь по стали", mu: 0.6 },
     { name: "Резина по сухому асфальту", mu: 0.7 },
     { name: "Точильный камень по стали", mu: 0.94 }
 ];
@@ -271,12 +272,10 @@ const MAX_ARROW_LENGTH = 2.8;
 const BLOCK_MIN_X = -2.6;
 const BLOCK_MAX_X = 2.6;
 
-// Минимальный порог видимости меток — снижен с 0.5 до 0.05 Н,
-// чтобы метки появлялись даже при малых значениях μ и веса
 const LABEL_VISIBLE_THRESHOLD = 0.05;
 
 const state = {
-    weight: 30, area: 30, muIndex: 4,
+    weight: 30, area: 30, muIndex: 5, // "Дерево по дереву" теперь на индексе 5
     externalForce: 0, frictionForce: 0, maxFriction: 0,
     isSliding: false, isDragging: false, isRotating: false,
     blockOffset: BLOCK_MIN_X, sceneYaw: 0,
@@ -491,8 +490,6 @@ function updateLabels() {
     ftPos.x -= ftLen * 0.5;
     ftPos.y += 0.45;
 
-    // Порог снижен до LABEL_VISIBLE_THRESHOLD (0.05 Н), чтобы метки
-    // появлялись даже при малых значениях μ и веса
     [ { vec: fPos, el: labelF, visible: state.externalForce > LABEL_VISIBLE_THRESHOLD },
       { vec: ftPos, el: labelFt, visible: state.frictionForce > LABEL_VISIBLE_THRESHOLD }
     ].forEach(item => {
